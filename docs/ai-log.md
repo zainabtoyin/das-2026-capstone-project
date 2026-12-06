@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 1
+
+### Prompt 1: run the starter project (docs/build-1.md)
+- **What I asked:** I cloned the starter project, ran npm run demo and npm run benchmark, and read errors.js, ids.js, inventory.js, waitlistQueue.js and demo.js.
+- **What came back:** The demo showed an event selling out, a SOLD_OUT refusal, two people joining the waitlist, a cancellation and the next person named. The benchmark showed Array.find taking 1494 ms and Map.get 0.52 ms for 100,000 bookings, and 3781 ms against 0.91 ms for 200,000.
+- **What was wrong (or "nothing"):** Nothing was wrong. Array.find grew when I doubled the data (O(n)) and Map.get stayed flat (O(1)).
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
