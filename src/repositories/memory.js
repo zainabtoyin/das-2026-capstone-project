@@ -14,6 +14,8 @@ export function createMemoryRepository() {
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
 
+    const waitlist = new Map(); // entryId -> waitlist entry (insertion order = queue order)
+
   return {
     async insertUser(user) {
       if ([...users.values()].some((existing) => existing.email === user.email)) {
@@ -103,7 +105,30 @@ export function createMemoryRepository() {
       if (cancelledAt) booking.cancelledAt = cancelledAt;
       return true;
     },
-
+    async insertWaitlistEntry(entry) {
+      waitlist.set(entry.id, copy(entry));
+      return copy(entry);
+    },
+    async findWaitlistEntry(id) {
+      return copy(waitlist.get(id));
+    },
+    async listWaitlist(tierId) {
+      return [...waitlist.values()].filter((entry) => entry.tierId === tierId).map(copy);
+    },
+    async claimWaitlistStatus(id, from, to, { offeredAt = null, offerExpiresAt = null } = {}) {
+      const entry = waitlist.get(id);
+      if (!entry || entry.status !== from) return false;
+      entry.status = to;
+      if (offeredAt) entry.offeredAt = offeredAt;
+      if (offerExpiresAt) entry.offerExpiresAt = offerExpiresAt;
+      return true;
+    },
+    async listExpiredOffers(nowIso) {
+      return [...waitlist.values()]
+        .filter((entry) => entry.status === 'offered' && entry.offerExpiresAt <= nowIso)
+        .map(copy);
+    },
+    
     close() {},
   };
 }

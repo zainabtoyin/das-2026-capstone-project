@@ -22,7 +22,7 @@ function toPublicBooking(booking) {
   return visible;
 }
 
-export function createBookingService({ repository, paymentGateway, now = () => new Date() }) {
+export function createBookingService({ repository, paymentGateway, now = () => new Date(), onSeatsFreed = async () => {} }) {
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
@@ -170,6 +170,7 @@ export function createBookingService({ repository, paymentGateway, now = () => n
       }
 
       await repository.releaseSeats(booking.tierId, booking.quantity);
+      await onSeatsFreed(booking.tierId);
 
       if (booking.status === 'paid' && refundCents > 0) {
         await paymentGateway.refund({

@@ -59,6 +59,18 @@ const toBooking = (row) =>
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
   });
+const toWaitlistEntry = (row) =>
+  row &&
+  withoutNulls({
+    id: row.id,
+    tierId: row.tier_id,
+    userId: row.user_id,
+    quantity: row.quantity,
+    status: row.status,
+    createdAt: row.created_at,
+    offeredAt: row.offered_at,
+    offerExpiresAt: row.offer_expires_at,
+  });
 
 export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
   const sql = {
@@ -115,6 +127,20 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     // NEW: compare-and-set. Changes the row only if the status is still what we expect.
     claimBookingStatus: db.prepare(
       'UPDATE bookings SET status = ?, cancelled_at = ? WHERE reference = ? AND status = ?',
+    ),
+        insertWaitlist: db.prepare(
+      'INSERT INTO waitlist_entries (id, tier_id, user_id, quantity, status, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ),
+    findWaitlist: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
+    listWaitlist: db.prepare('SELECT * FROM waitlist_entries WHERE tier_id = ? ORDER BY created_at, rowid'),
+    // Compare-and-set: only changes the row if the status is still `from`.
+    claimWaitlist: db.prepare(
+      `UPDATE waitlist_entries
+       SET status = ?, offered_at = COALESCE(?, offered_at), offer_expires_at = COALESCE(?, offer_expires_at)
+       WHERE id = ? AND status = ?`,
+    ),
+    listExpiredOffers: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ?",
     ),
   };
 
@@ -224,7 +250,24 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async claimBookingStatus(reference, from, to, cancelledAt = null) {
       return sql.claimBookingStatus.run(to, cancelledAt, reference, from).changes === 1;
     },
-
+    async insertWaitlistEntry(entry) {
+      sql.ensureUser.run(entry.userId);
+      sql.insertWaitlist.run(entry.id, entry.tierId, entry.userId, entry.quantity, entry.status, entry.createdAt);
+      return toWaitlistEntry(sql.findWaitlist.get(entry.id));
+    },
+    async findWaitlistEntry(id) {
+      return toWaitlistEntry(sql.findWaitlist.get(id));
+    },
+    async listWaitlist(tierId) {
+      return sql.listWaitlist.all(tierId).map(toWaitlistEntry);
+    },
+    async claimWaitlistStatus(id, from, to, { offeredAt = null, offerExpiresAt = null } = {}) {
+      return sql.claimWaitlist.run(to, offeredAt, offerExpiresAt, id, from).changes === 1;
+    },
+    async listExpiredOffers(nowIso) {
+      return sql.listExpiredOffers.all(nowIso).map(toWaitlistEntry);
+    },
+    
     close() {
       if (db.isOpen) db.close();
     },
