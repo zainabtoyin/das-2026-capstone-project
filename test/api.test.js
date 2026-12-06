@@ -382,17 +382,44 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
-        const { tier } = await publishedEventWithTier({ capacity: 3 });
+            // Dates are worked out from the real clock, so these tests stay correct
+      // whatever day they run on.
+      const daysFromNow = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+      it('cancels a paid booking 10 days out: 100% refunded and seats freed', async () => {
+        const { event, tier } = await publishedEventWithTier({ capacity: 3 }, { startsAt: daysFromNow(10) });
         const paid = (await book(ADA, tier.id, 1)).body;
         await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
-
-        const pending = (await book(ADA, tier.id, 1)).body;
-        await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
-        assertError(await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
+        const result = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(result.body.status, 'cancelled');
+        assert.equal(result.body.refundPercent, 100);
+        assert.equal(result.body.refundCents, 500000);
+        assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
+      it('refunds 50% when the event is 3 days away', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 3 }, { startsAt: daysFromNow(3) });
+        const paid = (await book(ADA, tier.id, 1)).body;
+        await pay(ADA, paid.reference);
+        const result = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(result.body.refundPercent, 50);
+        assert.equal(result.body.refundCents, 250000);
+      });
+
+      it('refuses to cancel a paid booking once the event has started', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 3 }, { startsAt: daysFromNow(-1) });
+        const paid = (await book(ADA, tier.id, 1)).body;
+        await pay(ADA, paid.reference);
+        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'EVENT_STARTED');
+      });
+
+      it('rejects cancelling the same booking twice', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 3 }, { startsAt: daysFromNow(10) });
+        const paid = (await book(ADA, tier.id, 1)).body;
+        await pay(ADA, paid.reference);
+        await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
+      });
       it("refuses to cancel someone else's booking", async () => {
         const { tier } = await publishedEventWithTier();
         const booking = (await book(ADA, tier.id, 1)).body;
