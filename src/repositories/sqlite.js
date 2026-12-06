@@ -111,6 +111,11 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
        WHERE reference = ?`,
     ),
+
+    // NEW: compare-and-set. Changes the row only if the status is still what we expect.
+    claimBookingStatus: db.prepare(
+      'UPDATE bookings SET status = ?, cancelled_at = ? WHERE reference = ? AND status = ?',
+    ),
   };
 
   const findEvent = (id) => toEvent(sql.findEvent.get(id));
@@ -213,6 +218,11 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.reference,
       );
       return findBooking(booking.reference);
+    },
+
+    // NEW: true only for the one request that moved the booking from `from` to `to`.
+    async claimBookingStatus(reference, from, to, cancelledAt = null) {
+      return sql.claimBookingStatus.run(to, cancelledAt, reference, from).changes === 1;
     },
 
     close() {
