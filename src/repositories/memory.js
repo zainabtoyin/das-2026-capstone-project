@@ -94,6 +94,16 @@ export function createMemoryRepository() {
       return copy(booking);
     },
 
+    // NEW: compare-and-set, the same contract as sqlite.js. No `await` between
+    // the check and the change, so only one caller can win.
+    async claimBookingStatus(reference, from, to, cancelledAt = null) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== from) return false;
+      booking.status = to;
+      if (cancelledAt) booking.cancelledAt = cancelledAt;
+      return true;
+    },
+
     close() {},
   };
 }
