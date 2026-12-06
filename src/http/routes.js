@@ -1,9 +1,10 @@
 // API routes. Each handler only translates HTTP into a service call and the
 // result back into HTTP. No business rules here.
 //
-// Build 9: who is calling comes from a signed token (Authorization: Bearer ...),
+// Who is calling comes from a signed token (Authorization: Bearer ...),
 // and each route says which roles may use it.
 
+import { createRateLimiter } from '../lib/rateLimit.js';
 import { createGuards } from './guards.js';
 import { openApiDocument } from './openapi.js';
 
@@ -24,14 +25,25 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
+export function registerApiRoutes(
+  router,
+  { eventService, bookingService, authService, authSecret, now, waitlistService, checkinService },
+) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
+
+  // Limits per IP address. A fresh limiter is made for every server.
+  const loginLimit = createRateLimiter({ max: 30, windowMs: 60_000 });
+  const checkinLimit = createRateLimiter({ max: 120, windowMs: 60_000 });
+  const clientIp = (request) => request.socket?.remoteAddress ?? 'unknown';
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
   // --- Accounts: anyone can reach these two ---
   router.post('/api/auth/signup', async ({ body }) => ({ status: 201, body: await authService.signup(body) }));
-  router.post('/api/auth/login', async ({ body }) => ({ status: 200, body: await authService.login(body) }));
+  router.post('/api/auth/login', async ({ request, body }) => {
+    loginLimit.hit(clientIp(request));
+    return { status: 200, body: await authService.login(body) };
+  });
   router.get('/api/auth/me', async ({ request }) => ({
     status: 200,
     body: await authService.me(requireUser(request).id),
@@ -98,10 +110,40 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
     body: await bookingService.pay(requireRole(request, 'attendee').id, params.reference, body),
   }));
 
+  // What the attendee would get back if they cancelled now (S09).
+  router.get('/api/bookings/:reference/refund-preview', async ({ request, params }) => ({
+    status: 200,
+    body: await bookingService.refundPreview(requireRole(request, 'attendee').id, params.reference),
+  }));
+
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
     status: 200,
     body: await bookingService.cancel(requireRole(request, 'attendee').id, params.reference),
   }));
+
+  // The signed code to show as a QR code (paid bookings only).
+  router.get('/api/bookings/:reference/ticket', async ({ request, params }) => ({
+    status: 200,
+    body: await checkinService.issueTicket(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+  // --- Waitlist (S11, S12) ---
+  router.post('/api/waitlist', async ({ request, body }) => ({
+    status: 201,
+    body: await waitlistService.join(requireRole(request, 'attendee').id, body),
+  }));
+
+  router.post('/api/waitlist/:id/accept', async ({ request, params }) => ({
+    status: 201,
+    body: await waitlistService.accept(requireRole(request, 'attendee').id, params.id),
+  }));
+
+  // --- Check-in: staff only (S14, S15) ---
+  router.post('/api/checkin', async ({ request, body }) => {
+    const staff = requireRole(request, 'staff');
+    checkinLimit.hit(clientIp(request));
+    return { status: 200, body: await checkinService.checkIn(staff.id, body) };
+  });
 
   return router;
 }
