@@ -59,6 +59,7 @@ const toBooking = (row) =>
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
   });
+
 const toWaitlistEntry = (row) =>
   row &&
   withoutNulls({
@@ -124,11 +125,13 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
        WHERE reference = ?`,
     ),
 
-    // NEW: compare-and-set. Changes the row only if the status is still what we expect.
+    // Compare-and-set. Changes the row only if the status is still what we expect.
     claimBookingStatus: db.prepare(
       'UPDATE bookings SET status = ?, cancelled_at = ? WHERE reference = ? AND status = ?',
     ),
-        insertWaitlist: db.prepare(
+
+    // Waitlist (Build 8).
+    insertWaitlist: db.prepare(
       'INSERT INTO waitlist_entries (id, tier_id, user_id, quantity, status, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ),
     findWaitlist: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
@@ -142,6 +145,13 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     listExpiredOffers: db.prepare(
       "SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ?",
     ),
+
+    // Expiry and check-in (Build 8 and 9).
+    listPendingBefore: db.prepare("SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ?"),
+    insertCheckin: db.prepare(
+      'INSERT OR IGNORE INTO checkins (booking_reference, staff_id, checked_in_at) VALUES (?, ?, ?)',
+    ),
+    findCheckin: db.prepare('SELECT * FROM checkins WHERE booking_reference = ?'),
   };
 
   const findEvent = (id) => toEvent(sql.findEvent.get(id));
@@ -246,10 +256,11 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       return findBooking(booking.reference);
     },
 
-    // NEW: true only for the one request that moved the booking from `from` to `to`.
+    // true only for the one request that moved the booking from `from` to `to`.
     async claimBookingStatus(reference, from, to, cancelledAt = null) {
       return sql.claimBookingStatus.run(to, cancelledAt, reference, from).changes === 1;
     },
+
     async insertWaitlistEntry(entry) {
       sql.ensureUser.run(entry.userId);
       sql.insertWaitlist.run(entry.id, entry.tierId, entry.userId, entry.quantity, entry.status, entry.createdAt);
@@ -267,7 +278,19 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listExpiredOffers(nowIso) {
       return sql.listExpiredOffers.all(nowIso).map(toWaitlistEntry);
     },
-    
+
+    async listPendingBookingsBefore(cutoffIso) {
+      return sql.listPendingBefore.all(cutoffIso).map(toBooking);
+    },
+    // true only for the ONE caller that records the check-in first.
+    async recordCheckin(reference, staffId, checkedInAt) {
+      return sql.insertCheckin.run(reference, staffId, checkedInAt).changes === 1;
+    },
+    async findCheckin(reference) {
+      const row = sql.findCheckin.get(reference);
+      return row && { reference: row.booking_reference, staffId: row.staff_id, checkedInAt: row.checked_in_at };
+    },
+
     close() {
       if (db.isOpen) db.close();
     },

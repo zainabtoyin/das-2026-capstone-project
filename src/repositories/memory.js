@@ -15,7 +15,7 @@ export function createMemoryRepository() {
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
 
     const waitlist = new Map(); // entryId -> waitlist entry (insertion order = queue order)
-
+    const checkins = new Map(); // reference -> { reference, staffId, checkedInAt }
   return {
     async insertUser(user) {
       if ([...users.values()].some((existing) => existing.email === user.email)) {
@@ -128,7 +128,32 @@ export function createMemoryRepository() {
         .filter((entry) => entry.status === 'offered' && entry.offerExpiresAt <= nowIso)
         .map(copy);
     },
-    
+    async listPendingBookingsBefore(cutoffIso) {
+      return [...bookings.values()]
+        .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoffIso)
+        .map(copy);
+    },
+    async recordCheckin(reference, staffId, checkedInAt) {
+      if (checkins.has(reference)) return false;
+      checkins.set(reference, { reference, staffId, checkedInAt });
+      return true;
+    },
+    async findCheckin(reference) {
+      return copy(checkins.get(reference));
+    },
+        async listPendingBookingsBefore(cutoffIso) {
+      return [...bookings.values()]
+        .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoffIso)
+        .map(copy);
+    },
+    async recordCheckin(reference, staffId, checkedInAt) {
+      if (checkins.has(reference)) return false;
+      checkins.set(reference, { reference, staffId, checkedInAt });
+      return true;
+    },
+    async findCheckin(reference) {
+      return copy(checkins.get(reference));
+    },
     close() {},
   };
 }

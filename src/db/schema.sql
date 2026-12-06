@@ -71,3 +71,9 @@ CREATE TABLE IF NOT EXISTS waitlist_entries (
   offer_expires_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS waitlist_tier_id ON waitlist_entries (tier_id);
+
+CREATE TABLE IF NOT EXISTS checkins (
+  booking_reference TEXT PRIMARY KEY,
+  staff_id          TEXT NOT NULL,
+  checked_in_at     TEXT NOT NULL
+);

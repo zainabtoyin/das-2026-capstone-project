@@ -22,7 +22,7 @@ function toPublicBooking(booking) {
   return visible;
 }
 
-export function createBookingService({ repository, paymentGateway, now = () => new Date(), onSeatsFreed = async () => {} }) {
+export function createBookingService({ repository, paymentGateway, now = () => new Date(), onSeatsFreed = async () => {}, holdMinutes = 15 }) {
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
@@ -121,6 +121,19 @@ export function createBookingService({ repository, paymentGateway, now = () => n
     async pay(actorId, reference, input) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
       // Paying a paid or cancelled booking is refused before any money moves.
+            // An unpaid booking older than the hold time has expired.
+      const ageMs = now().getTime() - new Date(booking.createdAt).getTime();
+      if (!booking.paidAt && ageMs >= holdMinutes * 60 * 1000 && ['pending', 'cancelled'].includes(booking.status)) {
+        if (booking.status === 'pending') {
+          const won = await repository.claimBookingStatus(booking.reference, 'pending', 'cancelled', now().toISOString());
+          if (won) {
+            await repository.releaseSeats(booking.tierId, booking.quantity);
+            await onSeatsFreed(booking.tierId);
+          }
+        }
+        throw new DomainError('BOOKING_EXPIRED', 'This booking expired. Please book again.');
+      }
+
       assertTransition(booking.status, 'paid');
       const paymentToken = requireText(input?.paymentToken, 'paymentToken');
 
@@ -138,6 +151,22 @@ export function createBookingService({ repository, paymentGateway, now = () => n
 
       const paid = { ...booking, status: 'paid', chargeId: charge.chargeId, paidAt: now().toISOString() };
       return toPublicBooking(await repository.updateBooking(paid));
+    },
+    // Run on a timer (and called directly by tests): cancel old unpaid bookings
+    // and release their seats once each.
+    async expireUnpaid() {
+      const cutoff = new Date(now().getTime() - holdMinutes * 60 * 1000).toISOString();
+      const stale = await repository.listPendingBookingsBefore(cutoff);
+      let count = 0;
+      for (const booking of stale) {
+        const won = await repository.claimBookingStatus(booking.reference, 'pending', 'cancelled', now().toISOString());
+        if (won) {
+          await repository.releaseSeats(booking.tierId, booking.quantity);
+          await onSeatsFreed(booking.tierId);
+          count += 1;
+        }
+      }
+      return count;
     },
 
     // NEW: shows the refund before the attendee confirms the cancel.
