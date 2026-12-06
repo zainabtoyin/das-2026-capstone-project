@@ -7,6 +7,7 @@ import { createWaitlistService } from '../src/services/waitlistService.js';
 import { newId } from '../src/domain/ids.js';
 
 async function setup() {
+  
   let current = new Date('2026-12-06T10:00:00Z');
   const now = () => new Date(current);
   const repository = createMemoryRepository();
