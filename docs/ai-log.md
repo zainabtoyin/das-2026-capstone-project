@@ -40,6 +40,12 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What was wrong (or "nothing"):** In the Build 3 code, every DomainError came back as 400, so `SOLD_OUT` and `NOT_FOUND` would have had the wrong status; added one code-to-status map in `app.js`. The validation helpers lived privately inside `inventory.js`, so reusing them meant moving them to `src/domain/validation.js` rather than copying. Known gap left on purpose: two bookings at the same moment can both take the last seat (Build 5). *(My own review: add what you find when you read the code.)*
 - **Rules I was unsure about:** whether `venue` is required (kept optional, as in Build 2); whether a stranger paying someone else's booking should get 403 or 404 (chose 403 `FORBIDDEN`); added `unpublish`, `GET /api/events/:id` and `GET /api/bookings/:reference`, which the prompt did not list but S04 and the curl examples need.
 
+
+### Prompt 2: review the Build 4 starter code
+- **What I asked:** I started the server, opened /docs, ran npm test, and checked docs/api-examples.md against the real routes. I then called the API myself with PowerShell: sign up, create an event, add a tier, publish, book, pay and cancel.
+- **What came back:** The API tests passed and /docs listed every route. The flow worked: a declined card gave PAYMENT_DECLINED and left the booking pending, a valid card made it paid, paying twice gave INVALID_TRANSITION, cancelling a paid booking gave INVALID_STATE, and booking past the last seat gave SOLD_OUT.
+- **What was wrong (or "nothing"):** api-examples.md still described the x-user-id header from the original Build 4 prompt, and a call with that header returned 401 UNAUTHENTICATED, because login with Bearer tokens was added in Build 7. I rewrote the file to sign up first and send the token, and added limit and offset and GET /api/bookings. The examples also use bash syntax, so in Windows PowerShell I used curl.exe or Invoke-RestMethod instead.
+
 ## Build 5
 
 ### Prompt 1: move to SQLite and reproduce the problem (docs/build-5.md)
