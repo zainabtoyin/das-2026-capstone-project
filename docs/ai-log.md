@@ -27,6 +27,11 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:** A layered architecture document, explicit booking transitions, static-file HTTP server, `/health` route, startup configuration, and `node:test` coverage.
 - **What was wrong (or "nothing"):** The first server draft relied on an implicit response/request property for HEAD handling and had redundant error-status logic; both were simplified. Added a regression test proving static requests cannot escape `public/`.
 
+### Prompt 2: review the Build 3 starter code
+- **What I asked:** I ran npm test and npm start on the starter code and read bookingStateMachine.js, docs/architecture.md and the HTTP files against the Build 3 prompt.
+- **What came back:** npm test passed (194 tests, 0 failures), including the state machine, router and HTTP app tests. /health returned {"status":"ok"}. docs/architecture.md has the layers, data model and booking life cycle diagrams, with a sentence for each layer.
+- **What was wrong (or "nothing"):** In bookingStateMachine.js, `refunded` was listed as a state but had no entry in BOOKING_TRANSITIONS, although the prompt says it is final. It worked only because unknown states were refused by default. I added `refunded: Object.freeze([])` so the table matches the diagram and Build 8 can rely on it.
+
 ## Build 4
 
 ### Prompt 1: Build 4 prompt (docs/build-4.md)
