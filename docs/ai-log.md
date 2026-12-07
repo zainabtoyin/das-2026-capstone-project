@@ -11,16 +11,12 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What was wrong (or "nothing"):** Nothing was wrong. Array.find grew when I doubled the data (O(n)) and Map.get stayed flat (O(1)).
 
 ## Build 2
-
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** I started Build 2 from the starter project and ran the Build 2 checks: search, filter and sort events, a merge sort written by hand, tests for S02 to S06, and an `npm test` script.
+- **What came back:** The search, sorting and test files already existed. `npm test` ran 194 tests with 0 failures, covering S02 to S07 for both the memory and SQLite repositories.
+- **What was wrong (or "nothing"):** I checked that `sorting.js` does not call the built-in `.sort(` (nothing found), and that sorting does not change the original list (tests pass). The S04 criteria were missing from `docs/build-2.md`, so I wrote three: publish and unpublish, no tiers gives `INVALID_STATE`, and a non-organizer gets `FORBIDDEN`.
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+
 
 ## Build 3
 
