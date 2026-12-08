@@ -60,6 +60,27 @@ function offerCard(entry, refresh, notice) {
   return el('li', { class: 'card' }, children);
 }
 
+// A paid booking can show its signed ticket code (the QR image comes later).
+function ticketBox(b, notice) {
+  const button = el('button', { type: 'button', text: 'Show my ticket' });
+  const box = el('div', { class: 'ticket' }, [button]);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    notice.textContent = '';
+    try {
+      const { code } = await api.ticket(b.reference);
+      box.append(
+        el('p', { class: 'meta', text: 'Show this code at the door:' }),
+        el('textarea', { readonly: true, rows: 4, 'aria-label': 'Ticket code', text: code }),
+      );
+    } catch (error) {
+      notice.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  return box;
+}
+
 function bookingCard(b, refresh, notice) {
   let card;
   const children = [
@@ -171,7 +192,7 @@ function bookingCard(b, refresh, notice) {
         cancel.disabled = false;
       }
     });
-    children.push(cancel);
+      children.push(ticketBox(b, notice), cancel);
   }
 
   card = el('li', { class: 'card' }, children);

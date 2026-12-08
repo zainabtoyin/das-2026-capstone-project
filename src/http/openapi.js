@@ -412,7 +412,56 @@ export const openApiDocument = {
           401: errors.unauthenticated,
           403: errors.forbidden,
           404: errors.notFound,
-          409: errorResponse('The offer has expired, or there is no open offer.', ['OFFER_EXPIRED', 'INVALID_STATE']),
+                    409: errorResponse('The offer has expired, or there is no open offer.', ['OFFER_EXPIRED', 'INVALID_STATE']),
+        },
+      },
+    },
+    '/api/bookings/{reference}/ticket': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'The signed ticket code for a paid booking',
+        description: 'Returns the signed code to show as a QR code. It holds only the booking reference. Only a paid booking has a ticket.',
+        operationId: 'ticket',
+        security: asUser,
+        parameters: [referenceParam],
+        responses: {
+          200: {
+            description: 'The booking reference and its signed code.',
+            ...json({ type: 'object', properties: { reference: { type: 'string' }, code: { type: 'string' } } }),
+          },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The booking is not paid.', ['INVALID_STATE']),
+        },
+      },
+    },
+    '/api/checkin': {
+      post: {
+        tags: ['Check-in'],
+        summary: 'Scan a ticket at the door (staff only)',
+        description: 'Admits the ticket once. A forged code is `INVALID_TICKET`, a code for another event is `WRONG_EVENT`, a cancelled or refunded booking is `TICKET_NOT_VALID`, and a repeat is `ALREADY_CHECKED_IN` with the time of the first scan. Two scans at the same moment admit exactly one.',
+        operationId: 'checkin',
+        security: asUser,
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['code'],
+                properties: { code: { type: 'string' }, eventId: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'The ticket was admitted.', ...json({ type: 'object' }) },
+          400: errorResponse('The code is not valid.', ['INVALID_TICKET', 'VALIDATION']),
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          409: errorResponse('Wrong event, not valid, or already used.', ['WRONG_EVENT', 'TICKET_NOT_VALID', 'ALREADY_CHECKED_IN']),
+          429: errorResponse('Too many attempts.', ['RATE_LIMITED']),
         },
       },
     },
