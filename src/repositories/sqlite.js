@@ -146,7 +146,11 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
     ),
         listWaitlistForUser: db.prepare('SELECT * FROM waitlist_entries WHERE user_id = ? ORDER BY created_at, rowid'),
-  };
+      insertCheckin: db.prepare(
+      'INSERT OR IGNORE INTO checkins (booking_reference, staff_id, checked_in_at) VALUES (?, ?, ?)',
+    ),
+    findCheckin: db.prepare('SELECT * FROM checkins WHERE booking_reference = ?'),
+      };
 
   const findEvent = (id) => toEvent(sql.findEvent.get(id));
   const findTier = (id) => toTier(sql.findTier.get(id));
@@ -277,7 +281,15 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listWaitlistForUser(userId) {
       return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
     },
-
+ 
+        // true only for the ONE caller that records the check-in first.
+    async recordCheckin(reference, staffId, checkedInAt) {
+      return sql.insertCheckin.run(reference, staffId, checkedInAt).changes === 1;
+    },
+    async findCheckin(reference) {
+      const row = sql.findCheckin.get(reference);
+      return row && { reference: row.booking_reference, staffId: row.staff_id, checkedInAt: row.checked_in_at };
+    },
     close() {
       if (db.isOpen) db.close();
     },
