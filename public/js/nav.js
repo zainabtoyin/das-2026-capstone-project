@@ -12,6 +12,7 @@ if (header) {
     nav.append(el('span', { class: 'meta', text: `${user.name} (${user.role})` }));
     if (user.role === 'attendee') nav.append(el('a', { href: '/tickets', text: 'My tickets' }));
     if (user.role === 'organizer') nav.append(el('a', { href: '/organizer', text: 'My events' }));
+    if (user.role === 'staff') nav.append(el('a', { href: '/checkin', text: 'Check-in' }));
     const out = el('button', { type: 'button', text: 'Log out' });
     out.addEventListener('click', () => {
       clearSession();

@@ -80,6 +80,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:** The backend for signup, login, tokens, roles and private data already existed. The website still ran on mockData.js, and the login, tickets and organizer pages did not exist.
 - **What was wrong (or "nothing"):** The real event list returns summaries (tierCount, minPriceCents, seatsLeft) with no tiers array, so home.js cards would have broken; I changed them to use minPriceCents and seatsLeft. The real booking has no holdUntil yet (Build 8), so I only start the checkout countdown when holdUntil exists. I tested in the browser: organizer creates, adds tiers and publishes; attendee books and pays; a second attendee sees no bookings; an attendee cannot use the organizer page.
 
+
+
 ## Build 8
 
 ### Prompt 1: refunds, cancelling and the waitlist (docs/build-8.md)
@@ -96,3 +98,14 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Routes for the waitlist, the accept step and a refund preview, documented in OpenAPI; the waitlist service and the maintenance timer created in `server.js`; and a website that shows the refund before cancelling, offers "Join waitlist" on sold-out tiers, and shows offers with a countdown.
 - **What came back:** `GET /api/bookings/:reference/refund`, `POST` and `GET /api/waitlist`, `POST /api/waitlist/:id/accept`, `onSeatsFreed` so freed seats are offered to the waitlist, a maintenance timer every 30 seconds, `test/waitlistApi.test.js`, and the website changes in `api.js`, `event.js` and `tickets.js`. The full suite passes with 232 tests.
 - **What was wrong (or "nothing"):** `test/openapi.test.js` failed because its list of expected routes did not include the four new ones, and I had to add them. there was offer countdown and the refund confirmation worked as described.
+
+
+
+## Build 9
+
+### Prompt 1: review the Build 9 starter code and bring it into my project
+- **What I asked:** I checked the old `build-9` starter branch against my merged Build 8 work, then ran the tests and the full path in the browser: signed tickets, staff check-in, forged and repeated scans, security headers, rate limiting and CI.
+- **What came back:** A check-in service with an atomic "insert if absent" (`recordCheckin`), signed ticket tokens, security headers, a rate limiter, a CI workflow, and tests for forged, duplicate, cancelled, wrong-event and simultaneous scans.
+- **What was wrong (or "nothing"):** A trial merge of the old branch conflicted in 9 files (the expiry job, repositories, `server.js`, `bookingService.js`, the OpenAPI files and the log), because it repeated work I had already done in Build 8. I did not merge it. I copied only the 7 new files and wired them in by hand. Three of those files were broken: `ticketToken.js` used `signToken` and `verifyToken` without importing them, `ci.yml` had no `on:` trigger so GitHub would never have run the tests, and `rateLimit.js` had an empty cleanup block, so its map could grow forever. The test file also called the refund preview `/refund-preview`, while my website and Build 8 tests use `/refund`, so I kept my name and changed the test.
+- **What I checked:** `npm test` passes with 251 tests, including a forged code (`INVALID_TICKET`), a duplicate scan (`ALREADY_CHECKED_IN`), a cancelled booking's code, an attendee trying to scan (403) and two simultaneous scans where exactly one is admitted. CI run #4 on GitHub went red when the routes were not wired yet, and run #5 went green after I wired them. In the browser I booked and paid as an attendee, showed the ticket code, and checked it in as staff. A second scan was rejected with the time of the first, and a code with one character changed was rejected as not valid.
+- **Rules I was unsure about / known gaps:** `public/js/qr.js` was not in the repo, so the ticket shows its signed code as text and the QR image is not done. `TICKET_SECRET` falls back to a key derived from `AUTH_SECRET` when it is not set, which is fine for development but should be set separately in real use.

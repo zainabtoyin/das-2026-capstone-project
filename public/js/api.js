@@ -70,3 +70,5 @@ export const refundPreview = (reference) =>
 export const joinWaitlist = ({ tierId, quantity }) => request('POST', '/api/waitlist', { tierId, quantity });
 export const myWaitlist = () => request('GET', '/api/waitlist');
 export const acceptOffer = (id) => request('POST', `/api/waitlist/${encodeURIComponent(id)}/accept`);
+export const ticket = (reference) => request('GET', `/api/bookings/${encodeURIComponent(reference)}/ticket`);
+export const checkIn = (code) => request('POST', '/api/checkin', { code });

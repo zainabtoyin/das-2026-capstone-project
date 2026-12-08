@@ -93,3 +93,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .card .tier-form { margin: 0.75rem 0; align-items: end; }
 .confirm { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .confirm p { flex-basis: 100%; margin: 0; font-weight: 600; }
+textarea { font: inherit; padding: 0.5rem; width: 100%; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 0.375rem; }
+.ticket { margin: 0.75rem 0; }
+.ticket textarea { font-family: monospace; font-size: 0.8rem; }
