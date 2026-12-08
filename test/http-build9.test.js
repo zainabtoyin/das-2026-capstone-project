@@ -72,7 +72,7 @@ test('publish, book, pay, ticket, then the door: one scan wins, forged and atten
     await call('POST', `/api/bookings/${booking.reference}/pay`, { user: 'ada', body: { paymentToken: 'tok_success' } });
 
     // The refund preview, 30 days out: 100%.
-    const preview = await call('GET', `/api/bookings/${booking.reference}/refund-preview`, { user: 'ada' });
+    const preview = await call('GET', `/api/bookings/${booking.reference}/refund`, { user: 'ada' });
     assert.equal(preview.body.percent, 100);
 
     const ticket = await call('GET', `/api/bookings/${booking.reference}/ticket`, { user: 'ada' });

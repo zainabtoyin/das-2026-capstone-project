@@ -9,6 +9,7 @@ import { createSqliteRepository } from './repositories/sqlite.js';
 import { createBookingService } from './services/bookingService.js';
 import { createEventService } from './services/eventService.js';
 import { createWaitlistService } from './services/waitlistService.js';
+import { createCheckinService } from './services/checkinService.js';
 import { AUTH_SECRET, DATABASE_PATH, PORT } from './config.js';
 import { createAuthService } from './services/authService.js';
 
@@ -20,6 +21,8 @@ export function createTicketingServer({
   paymentGateway = createMockPaymentGateway(),
   // The secret that signs login tokens. Tests pass their own.
   authSecret = AUTH_SECRET ?? randomBytes(32).toString('hex'),
+  // A DIFFERENT secret for ticket QR codes. Set TICKET_SECRET in real use.
+  ticketSecret = process.env.TICKET_SECRET ?? `${authSecret}:tickets`,
   // The time the services use, so tests can control "now".
   now = () => new Date(),
 } = {}) {
@@ -33,10 +36,12 @@ export function createTicketingServer({
     onSeatsFreed: (tierId) => waitlistService.offerNext(tierId),
   });
   const authService = createAuthService({ repository, authSecret });
+  const checkinService = createCheckinService({ repository, ticketSecret, now });
   const router = registerApiRoutes(new Router(), {
     eventService,
     bookingService,
     waitlistService,
+    checkinService,
     authService,
     authSecret,
   });
@@ -58,6 +63,9 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   server.listen(port, () => {
     console.log(`Data is stored in ${databasePath}`);
     if (!AUTH_SECRET) console.log('AUTH_SECRET is not set: logins end when the server restarts.');
+    if (!process.env.TICKET_SECRET) {
+      console.log('TICKET_SECRET is not set: ticket codes are signed with a key derived from the login secret.');
+    }
   });
 
   const shutDown = () => server.close(() => process.exit(0));
