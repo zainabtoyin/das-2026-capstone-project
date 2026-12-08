@@ -18,6 +18,7 @@ export const DECLINED_TOKEN = 'tok_declined';
 
 export function createMockPaymentGateway({ delayMs = 0 } = {}) {
   const chargesByKey = new Map();
+  const refundsByKey = new Map();
   let chargeCount = 0;
 
   return {
@@ -36,7 +37,15 @@ export function createMockPaymentGateway({ delayMs = 0 } = {}) {
       chargesByKey.set(idempotencyKey, result);
       return result;
     },
-
+    // Idempotent like charge(): the same key never refunds twice.
+    async refund({ chargeId, amountCents, idempotencyKey }) {
+      const previous = refundsByKey.get(idempotencyKey);
+      if (previous) return previous;
+      const result = { status: 'succeeded', refundId: `re_${newId()}`, chargeId, amountCents };
+      refundsByKey.set(idempotencyKey, result);
+      return result;
+    },
+  
     // For tests: how many times money was actually taken.
     get chargeCount() {
       return chargeCount;

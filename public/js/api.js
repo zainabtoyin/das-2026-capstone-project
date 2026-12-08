@@ -65,3 +65,8 @@ export const createEvent = (event) => request('POST', '/api/events', event);
 export const addTier = (eventId, tier) => request('POST', `/api/events/${encodeURIComponent(eventId)}/tiers`, tier);
 export const publishEvent = (eventId) => request('POST', `/api/events/${encodeURIComponent(eventId)}/publish`);
 export const unpublishEvent = (eventId) => request('POST', `/api/events/${encodeURIComponent(eventId)}/unpublish`);
+export const refundPreview = (reference) =>
+  request('GET', `/api/bookings/${encodeURIComponent(reference)}/refund`);
+export const joinWaitlist = ({ tierId, quantity }) => request('POST', '/api/waitlist', { tierId, quantity });
+export const myWaitlist = () => request('GET', '/api/waitlist');
+export const acceptOffer = (id) => request('POST', `/api/waitlist/${encodeURIComponent(id)}/accept`);
