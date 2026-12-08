@@ -1,5 +1,6 @@
 import * as api from '../api.js';
 import { el, clear, formatMoney, formatDate, formatCountdown } from '../ui.js';
+import { getUser } from '../session.js';
 
 const page = document.querySelector('#page');
 const eventId = new URLSearchParams(location.search).get('id');
@@ -43,14 +44,58 @@ function tierRow(event, tier) {
   const inputId = `qty-${tier.id}`;
   const message = el('p', { role: 'alert', class: 'error', text: '' });
 
-  const input = el('input', { id: inputId, name: 'quantity', type: 'number', min: 1, max, value: 1, disabled: soldOut });
-  const button = el('button', { type: 'submit', class: 'primary', disabled: soldOut, text: soldOut ? 'Sold out' : 'Book' });
-
-  const form = el('form', { class: 'tier-form' }, [
-    el('label', { for: inputId, text: 'Quantity' }),
-    input,
-    button,
+  const info = el('div', { class: 'tier-info' }, [
+    el('h3', { text: tier.name }),
+    el('p', { class: 'price', text: formatMoney(tier.priceCents) }),
+    soldOut
+      ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
+      : el('p', { class: 'meta', text: `${tier.seatsLeft} seats left` }),
   ]);
+
+  // A sold-out tier cannot be booked. It offers the waitlist instead.
+  if (soldOut) {
+    const status = el('p', { role: 'status', class: 'status', text: '' });
+    const input = el('input', { id: inputId, name: 'quantity', type: 'number', min: 1, max: 10, value: 1 });
+    const button = el('button', { type: 'submit', text: 'Join waitlist' });
+    const form = el('form', { class: 'tier-form' }, [el('label', { for: inputId, text: 'Quantity' }), input, button]);
+    form.addEventListener('submit', async (submitEvent) => {
+      submitEvent.preventDefault();
+      message.textContent = '';
+      status.textContent = '';
+      const user = getUser();
+      if (!user) {
+        location.href = '/login';
+        return;
+      }
+      if (user.role !== 'attendee') {
+        message.textContent = 'Only attendee accounts can join a waitlist.';
+        return;
+      }
+      const quantity = Number(input.value);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+        message.textContent = 'Choose between 1 and 10 tickets.';
+        return;
+      }
+      button.disabled = true;
+      try {
+        const entry = await api.joinWaitlist({ tierId: tier.id, quantity });
+        status.textContent = `You are number ${entry.position} in line. If a seat frees up, the offer will appear on My tickets.`;
+      } catch (error) {
+        message.textContent =
+          error.code === 'ALREADY_ON_WAITLIST'
+            ? 'You are already on this waitlist.'
+            : error.code === 'NOT_SOLD_OUT'
+              ? 'Seats are available now. Reload the page to book them.'
+              : error.message;
+        button.disabled = false;
+      }
+    });
+    return el('li', { class: 'tier' }, [info, form, status, message]);
+  }
+
+  const input = el('input', { id: inputId, name: 'quantity', type: 'number', min: 1, max, value: 1 });
+  const button = el('button', { type: 'submit', class: 'primary', text: 'Book' });
+  const form = el('form', { class: 'tier-form' }, [el('label', { for: inputId, text: 'Quantity' }), input, button]);
 
   form.addEventListener('submit', async (submitEvent) => {
     submitEvent.preventDefault();
@@ -76,17 +121,7 @@ function tierRow(event, tier) {
     }
   });
 
-  return el('li', { class: 'tier' }, [
-    el('div', { class: 'tier-info' }, [
-      el('h3', { text: tier.name }),
-      el('p', { class: 'price', text: formatMoney(tier.priceCents) }),
-      soldOut
-        ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
-        : el('p', { class: 'meta', text: `${tier.seatsLeft} seats left` }),
-    ]),
-    form,
-    message,
-  ]);
+  return el('li', { class: 'tier' }, [info, form, message]);
 }
 
 function showCheckout(event, tier, booking) {
