@@ -133,6 +133,9 @@ export function createMemoryRepository() {
         .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoffIso)
         .map(copy);
     },
+        async listWaitlistForUser(userId) {
+      return [...waitlist.values()].filter((entry) => entry.userId === userId).map(copy);
+    },
     
     close() {},
   };

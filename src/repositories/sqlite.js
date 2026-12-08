@@ -145,6 +145,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         listStaleBookings: db.prepare(
       "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
     ),
+        listWaitlistForUser: db.prepare('SELECT * FROM waitlist_entries WHERE user_id = ? ORDER BY created_at, rowid'),
   };
 
   const findEvent = (id) => toEvent(sql.findEvent.get(id));
@@ -270,10 +271,13 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listExpiredOffers(nowIso) {
       return sql.listExpiredOffers.all(nowIso).map(toWaitlistEntry);
     },
-        async listStalePendingBookings(cutoffIso) {
+           async listStalePendingBookings(cutoffIso) {
       return sql.listStaleBookings.all(cutoffIso).map(toBooking);
     },
-    
+    async listWaitlistForUser(userId) {
+      return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
+    },
+
     close() {
       if (db.isOpen) db.close();
     },

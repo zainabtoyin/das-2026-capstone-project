@@ -128,6 +128,31 @@ export function createWaitlistService({ repository, now = () => new Date(), offe
       }
     },
 
+        // The caller's open waitlist entries, with what the website needs to show
+    // their place in line, or an offer with its deadline.
+    async listMine(actorId) {
+      const userId = requireActor(actorId);
+      const open = (await repository.listWaitlistForUser(userId)).filter((e) => ACTIVE.includes(e.status));
+      return Promise.all(
+        open.map(async (entry) => {
+          const tier = await repository.findTier(entry.tierId);
+          const event = tier && (await repository.findEvent(tier.eventId));
+          const waiting = (await repository.listWaitlist(entry.tierId)).filter((e) => e.status === 'waiting');
+          const index = waiting.findIndex((e) => e.id === entry.id);
+          return {
+            id: entry.id,
+            tierId: entry.tierId,
+            quantity: entry.quantity,
+            status: entry.status,
+            position: index >= 0 ? index + 1 : undefined,
+            offerExpiresAt: entry.offerExpiresAt,
+            tierName: tier?.name,
+            event: event && { id: event.id, title: event.title, city: event.city, startsAt: event.startsAt },
+          };
+        }),
+      );
+    },
+    
     // Run on a timer (and called directly by tests).
     async expireOffers() {
       const due = await repository.listExpiredOffers(now().toISOString());

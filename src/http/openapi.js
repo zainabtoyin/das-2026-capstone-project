@@ -332,6 +332,90 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/bookings/{reference}/refund': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'Show the refund for cancelling a booking now',
+        description: 'Tells the attendee how much they would get back so they can confirm before cancelling. Nothing is changed.',
+        operationId: 'refundPreview',
+        security: asUser,
+        parameters: [referenceParam],
+        responses: {
+          200: {
+            description: 'The refund percentage and the amount in whole cents.',
+            ...json({
+              type: 'object',
+              properties: { percent: { type: 'integer', example: 50 }, refundCents: { type: 'integer', example: 250000 } },
+            }),
+          },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The booking cannot be cancelled, or the event has started.', ['INVALID_TRANSITION', 'EVENT_STARTED']),
+        },
+      },
+    },
+    '/api/waitlist': {
+      get: {
+        tags: ['Waitlist'],
+        summary: 'My waitlist entries',
+        description: 'The caller\'s open entries: their place in line, or an offer with its deadline.',
+        operationId: 'myWaitlist',
+        security: asUser,
+        responses: {
+          200: {
+            description: 'The open waitlist entries.',
+            ...json({ type: 'object', properties: { entries: { type: 'array', items: { type: 'object' } } } }),
+          },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Join the waitlist of a sold-out tier',
+        description: 'Adds the attendee at the end of the line. Only possible when the tier cannot satisfy the request.',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['tierId', 'quantity'],
+                properties: { tierId: { type: 'string' }, quantity: { type: 'integer', minimum: 1, maximum: 10 } },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'The waitlist entry and its position.', ...json({ type: 'object' }) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('Seats are still available, or already on the waitlist.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST']),
+        },
+      },
+    },
+    '/api/waitlist/{id}/accept': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Accept an offered seat',
+        description: 'Turns the held seats into a pending booking. Rejected once the offer has expired.',
+        operationId: 'acceptOffer',
+        security: asUser,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          201: { description: 'The new pending booking.', ...json(ref('Booking')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer has expired, or there is no open offer.', ['OFFER_EXPIRED', 'INVALID_STATE']),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
