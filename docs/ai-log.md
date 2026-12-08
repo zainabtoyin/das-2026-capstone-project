@@ -72,3 +72,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** I opened the site, read home.js, event.js, index.html and event.html, and checked them against the Build 6 prompt and the "Done when" list.
 - **What came back:** The pages and the mock data existed, but home.js and event.js imported ../ui.js and both HTML files linked /css/styles.css. Neither file was in the repo, so the site could not load.
 - **What was wrong (or "nothing"):** I wrote public/js/ui.js (el, clear, formatMoney, formatDate, formatCountdown) and public/css/styles.css to match what the pages import. ui.js builds nodes with textContent and never innerHTML. I then checked in the browser: the events list showed prices like ₦5,000, and I tested the filters and sort, a sold-out tier with a disabled button, booking with a countdown, a declined card that allows a retry, and the quantity limit.
+
+## Build 7
+
+### Prompt 1: review the Build 7 starter code and connect the website
+- **What I asked:** I checked the Build 7 backend (npm test: 35 login and roles tests passed) and compared the website with the real API. I replaced the mock api.js with one that uses fetch and added session.js, nav.js, login, My tickets and My events pages.
+- **What came back:** The backend for signup, login, tokens, roles and private data already existed. The website still ran on mockData.js, and the login, tickets and organizer pages did not exist.
+- **What was wrong (or "nothing"):** The real event list returns summaries (tierCount, minPriceCents, seatsLeft) with no tiers array, so home.js cards would have broken; I changed them to use minPriceCents and seatsLeft. The real booking has no holdUntil yet (Build 8), so I only start the checkout countdown when holdUntil exists. I tested in the browser: organizer creates, adds tiers and publishes; attendee books and pays; a second attendee sees no bookings; an attendee cannot use the organizer page.

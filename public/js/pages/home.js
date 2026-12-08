@@ -18,14 +18,14 @@ function readFilters() {
   };
 }
 
+// The real list sends a summary: minPriceCents and seatsLeft, not the tiers.
 function card(event) {
-  const prices = event.tiers.map((t) => t.priceCents);
-  const left = event.tiers.reduce((sum, t) => sum + t.seatsLeft, 0);
+  const left = event.seatsLeft;
   return el('li', { class: 'card' }, [
     el('h2', {}, [el('a', { href: `/event?id=${encodeURIComponent(event.id)}`, text: event.title })]),
     el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
     el('p', { class: 'meta', text: formatDate(event.startsAt) }),
-    el('p', { class: 'price', text: `From ${formatMoney(Math.min(...prices))}` }),
+    el('p', { class: 'price', text: `From ${formatMoney(event.minPriceCents)}` }),
     left === 0
       ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
       : el('p', { class: 'meta', text: `${left} seats left` }),
@@ -36,12 +36,13 @@ async function load() {
   status.textContent = 'Loading events…';
   clear(list);
   try {
-    const { events } = await api.listEvents(readFilters());
+    const { events, total } = await api.listEvents(readFilters());
     if (events.length === 0) {
       status.textContent = 'No events match. Try changing the filters.';
       return;
     }
-    status.textContent = `${events.length} event(s) found`;
+    status.textContent =
+      total > events.length ? `Showing ${events.length} of ${total} events` : `${events.length} event(s) found`;
     list.append(...events.map(card));
   } catch (error) {
     status.textContent = `Could not load events: ${error.message}`;

@@ -123,8 +123,10 @@ function showCheckout(event, tier, booking) {
     }
     timer.textContent = `Seats held for ${formatCountdown(seconds)}`;
   }
-  tick();
-  countdownTimer = setInterval(tick, 1000);
+   if (booking.holdUntil) {
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
 
   form.addEventListener('submit', async (submitEvent) => {
     submitEvent.preventDefault();

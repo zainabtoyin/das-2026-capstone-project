@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Log in | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <a href="/">All events</a>
+    </header>
+    <main>
+      <h1>Log in or sign up</h1>
+      <p id="message" role="alert" class="error"></p>
+      <div class="auth-grid">
+        <form id="login-form" class="auth-form">
+          <h2>Log in</h2>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="primary">Log in</button>
+        </form>
+
+        <form id="signup-form" class="auth-form">
+          <h2>Sign up</h2>
+          <div class="field">
+            <label for="signup-name">Name</label>
+            <input id="signup-name" name="name" type="text" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="signup-email">Email</label>
+            <input id="signup-email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label for="signup-password">Password (at least 8 characters)</label>
+            <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+          </div>
+          <div class="field">
+            <label for="signup-role">I want to</label>
+            <select id="signup-role" name="role">
+              <option value="attendee">Buy tickets</option>
+              <option value="organizer">Organize events</option>
+            </select>
+          </div>
+          <button type="submit" class="primary">Create account</button>
+        </form>
+      </div>
+    </main>
+    <script type="module" src="/js/nav.js"></script>
+    <script type="module" src="/js/pages/login.js"></script>
+  </body>
+</html>

@@ -83,3 +83,11 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .error { color: var(--error); font-weight: 600; margin: 0.25rem 0; min-height: 1.25rem; }
 .error:empty { min-height: 0; }
+
+.nav { display: flex; gap: 0.75rem; align-items: center; }
+.auth-grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.auth-form { display: grid; gap: 0.75rem; align-content: start; }
+
+.my-events { display: grid; gap: 1rem; margin-top: 1rem; }
+.plain-list { list-style: none; padding: 0; margin: 0.5rem 0; }
+.card .tier-form { margin: 0.75rem 0; align-items: end; }
