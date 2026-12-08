@@ -64,3 +64,11 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** I ran npm run seed and npm run oversell, read the UPDATE statement in src/repositories/sqlite.js, and ran test/oversell.test.js with the fix removed and with it back.
 - **What came back:** The old way let all 50 bookings through (59 bookings for 10 seats) while the sold column still said 10 of 10. The atomic UPDATE gave 1 success and 49 SOLD_OUT, with 10 bookings for 10 seats.
 - **What was wrong (or "nothing"):** Nothing was wrong with the final code. The CHECK on sold did not catch the Build 4 bug, because every racing request saved sold = 9 + 1, so only counting rows in bookings showed it (a lost update). To prove the test guards the fix, I changed the WHERE condition to capacity + 1000. Three SQLite tests failed with "CHECK constraint failed", because the CHECK stopped the oversell but the request crashed instead of returning SOLD_OUT. I restored the fix with git restore and the tests passed again. The restart test passed too.
+
+
+## Build 6
+
+### Prompt 1: review the Build 6 starter code
+- **What I asked:** I opened the site, read home.js, event.js, index.html and event.html, and checked them against the Build 6 prompt and the "Done when" list.
+- **What came back:** The pages and the mock data existed, but home.js and event.js imported ../ui.js and both HTML files linked /css/styles.css. Neither file was in the repo, so the site could not load.
+- **What was wrong (or "nothing"):** I wrote public/js/ui.js (el, clear, formatMoney, formatDate, formatCountdown) and public/css/styles.css to match what the pages import. ui.js builds nodes with textContent and never innerHTML. I then checked in the browser: the events list showed prices like ₦5,000, and I tested the filters and sort, a sold-out tier with a disabled button, booking with a countdown, a declined card that allows a retry, and the quantity limit.
