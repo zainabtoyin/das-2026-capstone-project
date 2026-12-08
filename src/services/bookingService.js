@@ -16,12 +16,17 @@ import { newId, referenceCode } from '../domain/ids.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { requireQuantity, requireText, soldOutError } from '../domain/validation.js';
 import { requireActor } from './eventService.js';
+export const HOLD_MINUTES = 10;
+
+function holdUntil(booking) {
+  return new Date(new Date(booking.createdAt).getTime() + HOLD_MINUTES * 60 * 1000).toISOString();
+}
 
 function toPublicBooking(booking) {
   const { id, userId, chargeId, ...visible } = booking;
+  if (booking.status === 'pending') visible.holdUntil = holdUntil(booking);
   return visible;
 }
-
 export function createBookingService({ repository, paymentGateway, now = () => new Date(), onSeatsFreed = async () => {} }) {
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
@@ -40,7 +45,7 @@ export function createBookingService({ repository, paymentGateway, now = () => n
     return reference;
   }
 
-  // What the attendee would get back if they cancelled right now.
+    // What the attendee would get back if they cancelled right now.
   async function refundFor(booking) {
     if (booking.status === 'pending') return { percent: 0, refundCents: 0 };
     const event = await repository.findEvent(booking.eventId);
@@ -49,6 +54,22 @@ export function createBookingService({ repository, paymentGateway, now = () => n
       startsAt: event.startsAt,
       now: now(),
     });
+  }
+  // What the attendee would get back if they cancelled right now.
+  // Cancel one pending booking whose hold has ended. The cancel is claimed
+  // with a compare-and-set, so the seats are released exactly once, and a paid
+  // booking can never be touched. cancelledAt = the hold time marks it expired.
+  async function expireBooking(booking) {
+    const claimed = await repository.claimBookingStatus(
+      booking.reference,
+      'pending',
+      'cancelled',
+      holdUntil(booking),
+    );
+    if (!claimed) return false;
+    await repository.releaseSeats(booking.tierId, booking.quantity);
+    await onSeatsFreed(booking.tierId);
+    return true;
   }
 
   return {
@@ -120,6 +141,13 @@ export function createBookingService({ repository, paymentGateway, now = () => n
 
     async pay(actorId, reference, input) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
+            // S10: once the hold has ended, the booking can no longer be paid.
+      const heldUntil = holdUntil(booking);
+      const holdEnded = booking.status === 'pending' && now().toISOString() >= heldUntil;
+      if (holdEnded) await expireBooking(booking); // the job has not run yet: expire it now
+      if (holdEnded || (booking.status === 'cancelled' && booking.cancelledAt === heldUntil)) {
+        throw new DomainError('BOOKING_EXPIRED', 'The hold on these seats has ended. Please book again.');
+      }
       // Paying a paid or cancelled booking is refused before any money moves.
       assertTransition(booking.status, 'paid');
       const paymentToken = requireText(input?.paymentToken, 'paymentToken');
@@ -140,6 +168,16 @@ export function createBookingService({ repository, paymentGateway, now = () => n
       return toPublicBooking(await repository.updateBooking(paid));
     },
 
+        // Run on a timer (and called directly by tests): expire every pending
+    // booking whose hold has ended. Returns how many it expired.
+    async expirePending() {
+      const cutoff = new Date(now().getTime() - HOLD_MINUTES * 60 * 1000).toISOString();
+      let count = 0;
+      for (const booking of await repository.listStalePendingBookings(cutoff)) {
+        if (await expireBooking(booking)) count += 1;
+      }
+      return count;
+    },
     // NEW: shows the refund before the attendee confirms the cancel.
     async refundPreview(actorId, reference) {
       const booking = await getOwnBooking(requireActor(actorId), reference);

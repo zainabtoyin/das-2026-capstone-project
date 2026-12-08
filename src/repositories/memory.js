@@ -128,6 +128,11 @@ export function createMemoryRepository() {
         .filter((entry) => entry.status === 'offered' && entry.offerExpiresAt <= nowIso)
         .map(copy);
     },
+        async listStalePendingBookings(cutoffIso) {
+      return [...bookings.values()]
+        .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoffIso)
+        .map(copy);
+    },
     
     close() {},
   };
