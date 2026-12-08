@@ -1,14 +1,19 @@
-// Booking rules for the API: book, pay (mock), cancel.
+// Booking rules for the API: book, pay (mock), cancel with refund.
 //
 // Overselling (Build 5): in Build 4 we read the tier, checked for room, and then
 // saved `sold + quantity`. With an `await` between the read and the save, fifty
 // requests could all read "1 seat left" and all succeed. Now the repository
 // checks and takes the seats in one atomic step (`reserveSeats`), and the
 // number of rows it changed tells us whether we won the seat.
+//
+// Refunds (Build 8): cancelling a paid booking first CLAIMS the cancel with one
+// atomic compare-and-set (`claimBookingStatus`). Only the request that wins the
+// claim releases the seats and refunds, so seats are released exactly once.
 
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { DomainError } from '../domain/errors.js';
 import { newId, referenceCode } from '../domain/ids.js';
+import { calculateRefund } from '../domain/refundPolicy.js';
 import { requireQuantity, requireText, soldOutError } from '../domain/validation.js';
 import { requireActor } from './eventService.js';
 
@@ -17,7 +22,7 @@ function toPublicBooking(booking) {
   return visible;
 }
 
-export function createBookingService({ repository, paymentGateway, now = () => new Date() }) {
+export function createBookingService({ repository, paymentGateway, now = () => new Date(), onSeatsFreed = async () => {} }) {
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
@@ -33,6 +38,17 @@ export function createBookingService({ repository, paymentGateway, now = () => n
       reference = referenceCode();
     } while (await repository.findBookingByReference(reference));
     return reference;
+  }
+
+  // What the attendee would get back if they cancelled right now.
+  async function refundFor(booking) {
+    if (booking.status === 'pending') return { percent: 0, refundCents: 0 };
+    const event = await repository.findEvent(booking.eventId);
+    return calculateRefund({
+      amountCents: booking.amountCents,
+      startsAt: event.startsAt,
+      now: now(),
+    });
   }
 
   return {
@@ -124,17 +140,48 @@ export function createBookingService({ repository, paymentGateway, now = () => n
       return toPublicBooking(await repository.updateBooking(paid));
     },
 
+    // NEW: shows the refund before the attendee confirms the cancel.
+    async refundPreview(actorId, reference) {
+      const booking = await getOwnBooking(requireActor(actorId), reference);
+      assertTransition(booking.status, 'cancelled');
+      return refundFor(booking);
+    },
+
+    // NEW: cancel a pending OR paid booking.
     async cancel(actorId, reference) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
       assertTransition(booking.status, 'cancelled');
-      if (booking.status !== 'pending') {
-        // Cancelling a paid booking means a refund. That arrives in Build 8.
-        throw new DomainError('INVALID_STATE', 'Only unpaid bookings can be cancelled for now');
+
+      // Work out the refund first: a started event throws EVENT_STARTED and
+      // nothing has changed yet.
+      const { percent, refundCents } = await refundFor(booking);
+
+      // Claim the cancel. Only ONE request can move the booking out of its
+      // current status. A second, simultaneous cancel loses here and stops,
+      // so the seats are never released twice.
+      const claimed = await repository.claimBookingStatus(
+        booking.reference,
+        booking.status,
+        'cancelled',
+        now().toISOString(),
+      );
+      if (!claimed) {
+        throw new DomainError('INVALID_TRANSITION', 'This booking was already cancelled');
       }
 
       await repository.releaseSeats(booking.tierId, booking.quantity);
-      const cancelled = { ...booking, status: 'cancelled', cancelledAt: now().toISOString() };
-      return toPublicBooking(await repository.updateBooking(cancelled));
+      await onSeatsFreed(booking.tierId);
+
+      if (booking.status === 'paid' && refundCents > 0) {
+        await paymentGateway.refund({
+          chargeId: booking.chargeId,
+          amountCents: refundCents,
+          idempotencyKey: `refund-${booking.reference}`,
+        });
+      }
+
+      const cancelled = await repository.findBookingByReference(booking.reference);
+      return { ...toPublicBooking(cancelled), refundPercent: percent, refundCents };
     },
   };
 }
